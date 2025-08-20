@@ -1,103 +1,88 @@
-import Image from "next/image";
+"use client"
 
-export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+import { useEffect, useRef } from "react"
+import { 
+    RenderingEngine, 
+    Enums, 
+    imageLoader, 
+    StackViewport, 
+    init as csCoreInit 
+} from "@cornerstonejs/core";
+import { init as csToolInit } from "@cornerstonejs/tools";
+import { init as dicomImageLoaderInit } from "@cornerstonejs/dicom-image-loader";
+// import dicomImageLoader from "@cornerstonejs/dicom-image-loader";
+import { PublicViewportInput } from "@cornerstonejs/core/types";
+import axios from "axios";
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
-  );
+async function loadDCMFile(): Promise<ArrayBuffer> {
+    try {
+        const response = await axios.get('/dummy.dcm', {
+            responseType: "arraybuffer",
+        });
+
+        return response.data;
+    } catch(err) {
+        console.log("DCM 파일을 불러오는 데 실패했습니다.");
+
+        return new ArrayBuffer();
+    }
 }
+
+function TestPage() {
+    const viewerElement = useRef<HTMLDivElement>(null)
+
+    useEffect(() => {
+        const setup = async () => {
+            console.log(viewerElement.current)
+            if (!window.document) {
+                console.log("브라우저 환경이 아님.")
+            }
+
+            if (!viewerElement.current) {
+                console.log("아직 뷰어 엘리먼트가 초기화가 안됨")
+            }
+
+            if (window.document && viewerElement.current) {
+                csCoreInit();
+                csToolInit();
+
+                dicomImageLoaderInit({
+                    maxWebWorkers: 1
+                });
+
+                const dcmFile = await loadDCMFile()
+
+                const renderingEngineId = "viewerEngine";
+                const renderingEngine = new RenderingEngine(renderingEngineId);
+
+                const viewportId = "MEDICAL_IMAGE_VIEWER";
+
+                const viewportInput: PublicViewportInput = {
+                    viewportId,
+                    element: viewerElement.current,
+                    type: Enums.ViewportType.ORTHOGRAPHIC,
+                };
+
+                renderingEngine.enableElement(viewportInput);
+
+                const viewport = renderingEngine.getViewport(viewportId);
+                viewport.render();
+            }
+        }
+
+        setup()
+    }, [viewerElement])
+
+    return (
+        <div
+            ref={viewerElement}
+            style={{
+                width: "512px",
+                height: "512px",
+                backgroundColor: "#000",
+            }}
+        ></div>
+    )
+}
+
+export default TestPage;
